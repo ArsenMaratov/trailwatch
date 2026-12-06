@@ -17,7 +17,7 @@ public class Hike {
 
     public Hike(long id, Hiker hiker, String route, Instant startTime,
                 Instant turnaroundTime, Instant returnTime, Instant deadline) {
-        if(returnTime.isAfter(deadline)){
+        if(!deadline.isAfter(returnTime)){
             throw new IllegalArgumentException("Return time cant be after the deadline");
         }
         if(turnaroundTime.isAfter(returnTime)){
