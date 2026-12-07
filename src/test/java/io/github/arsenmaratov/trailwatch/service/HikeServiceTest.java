@@ -1,6 +1,5 @@
 package io.github.arsenmaratov.trailwatch.service;
 
-import io.github.arsenmaratov.trailwatch.model.Contact;
 import io.github.arsenmaratov.trailwatch.model.Hike;
 import io.github.arsenmaratov.trailwatch.model.Hiker;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,14 +15,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class HikeServiceTest {
 
+    private ContactService contactService;
     private HikeService hikeService;
     private Hiker hiker;
 
     @BeforeEach
     void setUp() {
-        hikeService = new HikeService();
+        contactService = new ContactService();
+        hikeService = new HikeService(contactService);   // pass the same ContactService in, like Spring does
         hiker = new Hiker(1L, "Arsen", 1000L);
-        hiker.addContact(new Contact(1L, "Aigul", 2000L));
+        contactService.createContact(hiker, "Aigul", 2000L);
     }
 
     // a hike whose times are all in the future: not overdue

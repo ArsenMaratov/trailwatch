@@ -13,8 +13,14 @@ import java.util.Map;
 @Service
 public class HikeService {
     private final Map<Long, Hike> hikes = new HashMap<>();
+    private final ContactService contactService;
+
+    public HikeService(ContactService contactService) {
+        this.contactService = contactService;
+    }
+
     public Hike createHike(Hiker hiker, String route, Instant turnaroundTime, Instant returnTime, Instant deadline){
-        if(hiker.getContacts().isEmpty()){
+        if(contactService.getContactsForHiker(hiker).isEmpty()){
             throw new IllegalStateException("Add at least one contact first");
         }
         long id = hikes.size()+1;
