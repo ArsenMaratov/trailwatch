@@ -14,6 +14,9 @@ import java.util.Map;
 public class HikeService {
     private final Map<Long, Hike> hikes = new HashMap<>();
     public Hike createHike(Hiker hiker, String route, Instant turnaroundTime, Instant returnTime, Instant deadline){
+        if(hiker.getContacts().isEmpty()){
+            throw new IllegalStateException("Add at least one contact first");
+        }
         long id = hikes.size()+1;
         Hike hike = new Hike(id,hiker,route,Instant.now(), turnaroundTime, returnTime,deadline);
         hikes.put(id,hike);

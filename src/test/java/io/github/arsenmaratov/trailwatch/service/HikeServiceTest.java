@@ -1,5 +1,6 @@
 package io.github.arsenmaratov.trailwatch.service;
 
+import io.github.arsenmaratov.trailwatch.model.Contact;
 import io.github.arsenmaratov.trailwatch.model.Hike;
 import io.github.arsenmaratov.trailwatch.model.Hiker;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +23,7 @@ class HikeServiceTest {
     void setUp() {
         hikeService = new HikeService();
         hiker = new Hiker(1L, "Arsen", 1000L);
+        hiker.addContact(new Contact(1L, "Aigul", 2000L));
     }
 
     // a hike whose times are all in the future: not overdue
@@ -48,6 +50,17 @@ class HikeServiceTest {
 
         assertEquals(Hike.Status.ACTIVE, hike.getStatus());
         assertSame(hike, hikeService.getHike(hike.getId()));
+    }
+
+    @Test
+    void createHike_hikerWithoutContacts_throws() {
+        Hiker noContacts = new Hiker(2L, "Bek", 3000L);
+        Instant now = Instant.now();
+
+        assertThrows(IllegalStateException.class, () -> hikeService.createHike(noContacts, "Uchitel peak",
+                now.plus(Duration.ofHours(1)),
+                now.plus(Duration.ofHours(2)),
+                now.plus(Duration.ofHours(3))));
     }
 
     @Test
