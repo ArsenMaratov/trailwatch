@@ -1,3 +1,10 @@
 spring:
   application:
     name: trailwatch
+  datasource:
+    url: jdbc:postgresql://localhost:5432/trailwatch
+    username: arsen
+    password: trailwatch
+  jpa:
+    hibernate:
+      ddl-auto: update
