@@ -4,34 +4,46 @@ import io.github.arsenmaratov.trailwatch.model.Contact;
 import io.github.arsenmaratov.trailwatch.model.Hiker;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+@SpringBootTest
+@Transactional
 class ContactServiceTest {
 
+    @Autowired
     private ContactService contactService;
+
+    @Autowired
+    private HikerService hikerService;
+
     private Hiker hiker;
 
     @BeforeEach
     void setUp() {
-        contactService = new ContactService();
-        hiker = new Hiker(1L, "Arsen", 1000L);
+        hiker = hikerService.createHiker("Arsen", 1000L);
     }
 
     @Test
-    void getContact_existingId_returnsSameContact() {
+    void createContact_validData_savesWithGeneratedId() {
         Contact mom = contactService.createContact(hiker, "Mom", 2001L);
 
-        assertSame(mom, contactService.getContact(mom.getId()));
+        assertNotNull(mom.getId());
+        assertEquals("Mom", contactService.getContact(mom.getId()).getName());
+        assertEquals(2001L, contactService.getContact(mom.getId()).getTelegramChatId());
     }
 
     @Test
     void getContact_unknownId_throws() {
-        assertThrows(IllegalArgumentException.class, () -> contactService.getContact(99L));
+        assertThrows(IllegalArgumentException.class, () -> contactService.getContact(-1L));
     }
 
     // moved from HikerTest: the max 3 and duplicate rules now live in createContact
@@ -75,7 +87,7 @@ class ContactServiceTest {
 
     @Test
     void createContact_sameChatIdForDifferentHikers_isAllowed() {
-        Hiker bek = new Hiker(2L, "Bek", 3000L);
+        Hiker bek = hikerService.createHiker("Bek", 3000L);
         contactService.createContact(hiker, "Mom", 2001L);
 
         // the same person can guard two hikers: one contact row per hiker
@@ -87,7 +99,7 @@ class ContactServiceTest {
 
     @Test
     void getContactsForHiker_twoHikers_returnsOnlyOwnContacts() {
-        Hiker bek = new Hiker(2L, "Bek", 3000L);
+        Hiker bek = hikerService.createHiker("Bek", 3000L);
         Contact mom = contactService.createContact(hiker, "Mom", 2001L);
         Contact dad = contactService.createContact(bek, "Dad", 2002L);
 

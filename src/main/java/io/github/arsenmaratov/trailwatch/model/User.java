@@ -1,16 +1,26 @@
 package io.github.arsenmaratov.trailwatch.model;
 
-abstract public class User {
-    private final long id;
-    private String name;
-    private final long telegramChatId;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.MappedSuperclass;
 
-    protected User(long id, String name, long telegramChatId){
-        this.id=id;
+@MappedSuperclass
+abstract public class User {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    private String name;
+    private long telegramChatId;
+
+    protected User() {
+    }
+
+    protected User(String name, long telegramChatId){
         this.name=name;
         this.telegramChatId=telegramChatId;
     }
-    public long getId(){
+    public Long getId(){
         return this.id;
     }
     public String getName(){

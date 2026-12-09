@@ -1,29 +1,42 @@
 package io.github.arsenmaratov.trailwatch.model;
 
+import jakarta.persistence.*;
+
 import java.time.Instant;
 
+@Entity
+@Table(name="hikes")
 public class Hike {
     public enum Status {
         ACTIVE, CANCELLED, SAFE, OVERDUE, RESCUE_IN_PROGRESS
     }
-    private final long id;
-    private final Hiker hiker;
-    private final Instant startTime;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    @ManyToOne
+    @JoinColumn(name="hiker_id", nullable = false)
+    private Hiker hiker;
+    private Instant startTime;
     private Instant returnTime;
-    private final Instant turnaroundTime;
+    private Instant turnaroundTime;
     private Instant deadline;
+    @Enumerated(EnumType.STRING)
     private Status status;
-    private final String route;
+    private String route;
 
-    public Hike(long id, Hiker hiker, String route, Instant startTime,
+    protected Hike() {
+    }
+    public Hike(Hiker hiker, String route, Instant startTime,
                 Instant turnaroundTime, Instant returnTime, Instant deadline) {
         if(!deadline.isAfter(returnTime)){
-            throw new IllegalArgumentException("Return time cant be after the deadline");
+            throw new IllegalArgumentException("Deadline must be after the return time");
         }
-        if(turnaroundTime.isAfter(returnTime)){
-            throw new IllegalArgumentException("Turnaround time cant be after the return time");
+        if(!turnaroundTime.isBefore(returnTime)){
+            throw new IllegalArgumentException("Turnaround time must be before the return time");
         }
-        this.id = id;
+        if(!startTime.isBefore(turnaroundTime)){
+            throw new IllegalArgumentException("Start time must be before the turnaround time");
+        }
         this.hiker = hiker;
         this.route = route;
         this.startTime = startTime;
@@ -33,7 +46,7 @@ public class Hike {
         this.status = Status.ACTIVE;   // not a parameter: every hike starts active
     }
 
-    public long getId() {
+    public Long getId() {
         return id;
     }
 

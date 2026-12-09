@@ -2,28 +2,50 @@ package io.github.arsenmaratov.trailwatch.service;
 
 import io.github.arsenmaratov.trailwatch.model.Hike;
 import io.github.arsenmaratov.trailwatch.model.Hiker;
+import io.github.arsenmaratov.trailwatch.repository.HikeRepository;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@SpringBootTest
+@Transactional
 class HikeServiceTest {
 
-    private ContactService contactService;
+    @Autowired
     private HikeService hikeService;
+
+    @Autowired
+    private ContactService contactService;
+
+    @Autowired
+    private HikerService hikerService;
+
+    // used to save a hike that is already past its deadline: createHike refuses those
+    @Autowired
+    private HikeRepository hikeRepository;
+
+    // lets a test empty Hibernate's memory, so the next read really goes to Postgres
+    @Autowired
+    private EntityManager entityManager;
+
     private Hiker hiker;
 
     @BeforeEach
     void setUp() {
-        contactService = new ContactService();
-        hikeService = new HikeService(contactService);   // pass the same ContactService in, like Spring does
-        hiker = new Hiker(1L, "Arsen", 1000L);
+        hiker = hikerService.createHiker("Arsen", 1000L);
         contactService.createContact(hiker, "Aigul", 2000L);
     }
 
@@ -36,26 +58,38 @@ class HikeServiceTest {
                 now.plus(Duration.ofHours(3)));  // deadline
     }
 
-    // a hike whose deadline already passed: overdue
+    // a hike whose deadline already passed: overdue (saved directly, because createHike refuses past times)
     private Hike createPastDeadlineHike() {
         Instant now = Instant.now();
-        return hikeService.createHike(hiker, "Ratsek hut",
-                now.minus(Duration.ofHours(3)),
-                now.minus(Duration.ofHours(2)),
-                now.minus(Duration.ofHours(1)));
+        Hike hike = new Hike(hiker, "Ratsek hut",
+                now.minus(Duration.ofHours(4)),   // start
+                now.minus(Duration.ofHours(3)),   // turnaround
+                now.minus(Duration.ofHours(2)),   // return
+                now.minus(Duration.ofHours(1)));  // deadline
+        return hikeRepository.save(hike);
+    }
+
+    // write pending changes to Postgres, then forget all loaded objects
+    private void saveAndClearMemory() {
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test
-    void createHike_validTimes_createsActiveStoredHike() {
+    void createHike_validTimes_savesActiveHike() {
         Hike hike = createFutureHike();
+        saveAndClearMemory();
 
-        assertEquals(Hike.Status.ACTIVE, hike.getStatus());
-        assertSame(hike, hikeService.getHike(hike.getId()));
+        Hike fromDb = hikeService.getHike(hike.getId());
+        assertNotNull(hike.getId());
+        assertEquals(Hike.Status.ACTIVE, fromDb.getStatus());
+        assertEquals("Uchitel peak", fromDb.getRoute());
+        assertEquals(hiker.getId(), fromDb.getHiker().getId());
     }
 
     @Test
     void createHike_hikerWithoutContacts_throws() {
-        Hiker noContacts = new Hiker(2L, "Bek", 3000L);
+        Hiker noContacts = hikerService.createHiker("Bek", 3000L);
         Instant now = Instant.now();
 
         assertThrows(IllegalStateException.class, () -> hikeService.createHike(noContacts, "Uchitel peak",
@@ -65,22 +99,36 @@ class HikeServiceTest {
     }
 
     @Test
-    void getHike_existingId_returnsSameHike() {
-        Hike hike = createFutureHike();
+    void createHike_turnaroundInThePast_throws() {
+        Instant now = Instant.now();
 
-        assertSame(hike, hikeService.getHike(hike.getId()));
+        assertThrows(IllegalArgumentException.class, () -> hikeService.createHike(hiker, "Uchitel peak",
+                now.minus(Duration.ofHours(1)),
+                now.plus(Duration.ofHours(2)),
+                now.plus(Duration.ofHours(3))));
+    }
+
+    @Test
+    void createHike_deadlineInThePast_throws() {
+        Instant now = Instant.now();
+
+        assertThrows(IllegalArgumentException.class, () -> hikeService.createHike(hiker, "Uchitel peak",
+                now.minus(Duration.ofHours(3)),   // turnaround
+                now.minus(Duration.ofHours(2)),   // return
+                now.minus(Duration.ofHours(1)))); // deadline
     }
 
     @Test
     void getHike_unknownId_throws() {
-        assertThrows(IllegalArgumentException.class, () -> hikeService.getHike(99L));
+        assertThrows(IllegalArgumentException.class, () -> hikeService.getHike(-1L));
     }
 
     @Test
-    void markHikeSafe_existingHike_storedHikeBecomesSafe() {
+    void markHikeSafe_existingHike_statusSavedInDatabase() {
         Hike hike = createFutureHike();
 
         hikeService.markHikeSafe(hike.getId());
+        saveAndClearMemory();
 
         assertEquals(Hike.Status.SAFE, hikeService.getHike(hike.getId()).getStatus());
     }
@@ -88,11 +136,11 @@ class HikeServiceTest {
     @Test
     void getAllOverdue_oneOverdueOneNot_returnsOnlyOverdue() {
         Hike overdue = createPastDeadlineHike();
-        createFutureHike();
+        Hike future = createFutureHike();
 
-        List<Hike> result = hikeService.getAllOverdue();
+        List<Long> overdueIds = hikeService.getAllOverdue().stream().map(Hike::getId).toList();
 
-        assertEquals(1, result.size());
-        assertSame(overdue, result.get(0));
+        assertTrue(overdueIds.contains(overdue.getId()));
+        assertFalse(overdueIds.contains(future.getId()));
     }
 }

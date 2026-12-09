@@ -24,8 +24,8 @@ class HikeTest {
 
     @BeforeEach
     void setUp() {
-        hiker = new Hiker(1L, "Arsen", 1000L);
-        hike = new Hike(1L, hiker, "Uchitel peak", START, TURNAROUND, RETURN, DEADLINE);
+        hiker = new Hiker("Arsen", 1000L);
+        hike = new Hike(hiker, "Uchitel peak", START, TURNAROUND, RETURN, DEADLINE);
     }
 
     // ---------- constructor ----------
@@ -40,13 +40,13 @@ class HikeTest {
         Instant badDeadline = RETURN.minus(Duration.ofHours(1));
 
         assertThrows(IllegalArgumentException.class,
-                () -> new Hike(2L, hiker, "Uchitel peak", START, TURNAROUND, RETURN, badDeadline));
+                () -> new Hike(hiker, "Uchitel peak", START, TURNAROUND, RETURN, badDeadline));
     }
 
     @Test
     void constructor_deadlineEqualToReturn_throws() {
         assertThrows(IllegalArgumentException.class,
-                () -> new Hike(2L, hiker, "Uchitel peak", START, TURNAROUND, RETURN, RETURN));
+                () -> new Hike(hiker, "Uchitel peak", START, TURNAROUND, RETURN, RETURN));
     }
 
     @Test
@@ -54,7 +54,19 @@ class HikeTest {
         Instant badTurnaround = RETURN.plus(Duration.ofHours(1));
 
         assertThrows(IllegalArgumentException.class,
-                () -> new Hike(2L, hiker, "Uchitel peak", START, badTurnaround, RETURN, DEADLINE));
+                () -> new Hike(hiker, "Uchitel peak", START, badTurnaround, RETURN, DEADLINE));
+    }
+
+    @Test
+    void constructor_turnaroundEqualToReturn_throws() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new Hike(hiker, "Uchitel peak", START, RETURN, RETURN, DEADLINE));
+    }
+
+    @Test
+    void constructor_startNotBeforeTurnaround_throws() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new Hike(hiker, "Uchitel peak", TURNAROUND, TURNAROUND, RETURN, DEADLINE));
     }
 
     // ---------- isOverdue ----------
