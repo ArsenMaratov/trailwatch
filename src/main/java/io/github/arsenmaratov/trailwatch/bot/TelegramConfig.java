@@ -13,9 +13,10 @@ public class TelegramConfig {
     @Value("${telegram.bot.token}")
     private String token;
     @Bean
-    public TelegramBotsLongPollingApplication telegramApp(TrailWatchBot bot) throws TelegramApiException{
+    public TelegramBotsLongPollingApplication telegramApp(TrailWatchBot bot, TelegramSender sender) throws TelegramApiException{
             TelegramBotsLongPollingApplication botsApplication = new TelegramBotsLongPollingApplication();
             botsApplication.registerBot(token,bot);
+            sender.setCommands();
             return botsApplication;
     }
 

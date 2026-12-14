@@ -1,5 +1,6 @@
 package io.github.arsenmaratov.trailwatch.model;
 
+import io.github.arsenmaratov.trailwatch.exception.BusinessException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -28,6 +29,20 @@ class HikeTest {
         hike = new Hike(hiker, "Uchitel peak", START, TURNAROUND, RETURN, DEADLINE);
     }
 
+    // ---------- route ----------
+
+    @Test
+    void constructor_blankRoute_throws() {
+        assertThrows(BusinessException.class,
+                () -> new Hike(hiker, "  ", START, TURNAROUND, RETURN, DEADLINE));
+    }
+
+    @Test
+    void constructor_routeLongerThan100_throws() {
+        assertThrows(BusinessException.class,
+                () -> new Hike(hiker, "a".repeat(101), START, TURNAROUND, RETURN, DEADLINE));
+    }
+
     // ---------- constructor ----------
 
     @Test
@@ -39,13 +54,13 @@ class HikeTest {
     void constructor_deadlineBeforeReturn_throws() {
         Instant badDeadline = RETURN.minus(Duration.ofHours(1));
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(BusinessException.class,
                 () -> new Hike(hiker, "Uchitel peak", START, TURNAROUND, RETURN, badDeadline));
     }
 
     @Test
     void constructor_deadlineEqualToReturn_throws() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(BusinessException.class,
                 () -> new Hike(hiker, "Uchitel peak", START, TURNAROUND, RETURN, RETURN));
     }
 
@@ -53,19 +68,19 @@ class HikeTest {
     void constructor_turnaroundAfterReturn_throws() {
         Instant badTurnaround = RETURN.plus(Duration.ofHours(1));
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(BusinessException.class,
                 () -> new Hike(hiker, "Uchitel peak", START, badTurnaround, RETURN, DEADLINE));
     }
 
     @Test
     void constructor_turnaroundEqualToReturn_throws() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(BusinessException.class,
                 () -> new Hike(hiker, "Uchitel peak", START, RETURN, RETURN, DEADLINE));
     }
 
     @Test
     void constructor_startNotBeforeTurnaround_throws() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(BusinessException.class,
                 () -> new Hike(hiker, "Uchitel peak", TURNAROUND, TURNAROUND, RETURN, DEADLINE));
     }
 
@@ -106,7 +121,7 @@ class HikeTest {
     void markOverdue_fromSafe_throws() {
         hike.markSafe();
 
-        assertThrows(IllegalStateException.class, () -> hike.markOverdue());
+        assertThrows(BusinessException.class, () -> hike.markOverdue());
         assertEquals(Hike.Status.SAFE, hike.getStatus());
     }
 
@@ -123,7 +138,7 @@ class HikeTest {
     void cancel_fromOverdue_throws() {
         hike.markOverdue();
 
-        assertThrows(IllegalStateException.class, () -> hike.cancel());
+        assertThrows(BusinessException.class, () -> hike.cancel());
         assertEquals(Hike.Status.OVERDUE, hike.getStatus());
     }
 
@@ -140,7 +155,7 @@ class HikeTest {
 
     @Test
     void startRescue_fromActive_throws() {
-        assertThrows(IllegalStateException.class, () -> hike.startRescue());
+        assertThrows(BusinessException.class, () -> hike.startRescue());
         assertEquals(Hike.Status.ACTIVE, hike.getStatus());
     }
 
@@ -167,14 +182,14 @@ class HikeTest {
     void markSafe_fromSafe_throws() {
         hike.markSafe();
 
-        assertThrows(IllegalStateException.class, () -> hike.markSafe());
+        assertThrows(BusinessException.class, () -> hike.markSafe());
     }
 
     @Test
     void markSafe_fromCancelled_throws() {
         hike.cancel();
 
-        assertThrows(IllegalStateException.class, () -> hike.markSafe());
+        assertThrows(BusinessException.class, () -> hike.markSafe());
         assertEquals(Hike.Status.CANCELLED, hike.getStatus());
     }
 
@@ -195,13 +210,13 @@ class HikeTest {
     void extend_newReturnBeforeCurrentReturn_throws() {
         Instant earlierReturn = RETURN.minus(Duration.ofHours(1));
 
-        assertThrows(IllegalArgumentException.class, () -> hike.extend(earlierReturn, DEADLINE));
+        assertThrows(BusinessException.class, () -> hike.extend(earlierReturn, DEADLINE));
         assertEquals(RETURN, hike.getReturnTime());   // nothing changed
     }
 
     @Test
     void extend_newReturnEqualToCurrentReturn_throws() {
-        assertThrows(IllegalArgumentException.class, () -> hike.extend(RETURN, DEADLINE));
+        assertThrows(BusinessException.class, () -> hike.extend(RETURN, DEADLINE));
     }
 
     @Test
@@ -209,14 +224,14 @@ class HikeTest {
         Instant newReturn = RETURN.plus(Duration.ofHours(2));
         Instant badDeadline = RETURN.plus(Duration.ofHours(1));
 
-        assertThrows(IllegalArgumentException.class, () -> hike.extend(newReturn, badDeadline));
+        assertThrows(BusinessException.class, () -> hike.extend(newReturn, badDeadline));
     }
 
     @Test
     void extend_deadlineEqualToNewReturn_throws() {
         Instant newReturn = RETURN.plus(Duration.ofHours(2));
 
-        assertThrows(IllegalArgumentException.class, () -> hike.extend(newReturn, newReturn));
+        assertThrows(BusinessException.class, () -> hike.extend(newReturn, newReturn));
     }
 
     @Test
@@ -225,6 +240,6 @@ class HikeTest {
         Instant newReturn = RETURN.plus(Duration.ofHours(2));
         Instant newDeadline = DEADLINE.plus(Duration.ofHours(2));
 
-        assertThrows(IllegalStateException.class, () -> hike.extend(newReturn, newDeadline));
+        assertThrows(BusinessException.class, () -> hike.extend(newReturn, newDeadline));
     }
 }

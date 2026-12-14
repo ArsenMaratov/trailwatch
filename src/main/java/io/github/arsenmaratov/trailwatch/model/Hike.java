@@ -1,8 +1,10 @@
 package io.github.arsenmaratov.trailwatch.model;
 
+import io.github.arsenmaratov.trailwatch.exception.BusinessException;
 import jakarta.persistence.*;
 
 import java.time.Instant;
+import java.util.List;
 
 @Entity
 @Table(name="hikes")
@@ -10,6 +12,9 @@ public class Hike {
     public enum Status {
         ACTIVE, CANCELLED, SAFE, OVERDUE, RESCUE_IN_PROGRESS
     }
+    // the hike is still going on: the hiker is out there and the contacts are needed
+    public static final List<Status> UNFINISHED = List.of(Status.ACTIVE, Status.OVERDUE, Status.RESCUE_IN_PROGRESS);
+    public static final int MAX_ROUTE_LENGTH = 100;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -28,14 +33,15 @@ public class Hike {
     }
     public Hike(Hiker hiker, String route, Instant startTime,
                 Instant turnaroundTime, Instant returnTime, Instant deadline) {
+        checkRoute(route);
         if(!deadline.isAfter(returnTime)){
-            throw new IllegalArgumentException("Deadline must be after the return time");
+            throw new BusinessException("Deadline must be after the return time.");
         }
         if(!turnaroundTime.isBefore(returnTime)){
-            throw new IllegalArgumentException("Turnaround time must be before the return time");
+            throw new BusinessException("Turnaround time must be before the return time.");
         }
         if(!startTime.isBefore(turnaroundTime)){
-            throw new IllegalArgumentException("Start time must be before the turnaround time");
+            throw new BusinessException("Start time must be before the turnaround time.");
         }
         this.hiker = hiker;
         this.route = route;
@@ -79,7 +85,7 @@ public class Hike {
     }
     private void requireStatus(Status expected){
         if(this.getStatus()!=expected){
-            throw new IllegalStateException("Expected state:" +expected+" but was: " +this.getStatus());
+            throw new BusinessException("This hike is " + describe(this.status) + ", so this is not possible.");
         }
     }
     private void requireStatusIn(Status... allowed) {
@@ -88,7 +94,17 @@ public class Hike {
                 return;
             }
         }
-        throw new IllegalStateException("Cannot do this from status: " + this.status);
+        throw new BusinessException("This hike is " + describe(this.status) + ", so this is not possible.");
+    }
+    // Used by the constructor, and by the bot to answer right when the route is typed
+    public static void checkRoute(String route){
+        if(route == null || route.isBlank() || route.length() > MAX_ROUTE_LENGTH){
+            throw new BusinessException("Please send a route with 1 to " + MAX_ROUTE_LENGTH + " characters.");
+        }
+    }
+    // "RESCUE_IN_PROGRESS" -> "rescue in progress", for messages to the user
+    private static String describe(Status status){
+        return status.name().toLowerCase().replace('_', ' ');
     }
     public boolean isOverdue(Instant now){
         return this.getStatus()==Status.ACTIVE&&now.isAfter(this.deadline);
@@ -112,10 +128,10 @@ public class Hike {
     public void extend(Instant newReturnTime, Instant newDeadline) {
         requireStatus(Status.ACTIVE);
         if (!newReturnTime.isAfter(this.returnTime)) {
-            throw new IllegalArgumentException("New return time must be after the current return time");
+            throw new BusinessException("New return time must be after the current return time.");
         }
         if (!newDeadline.isAfter(newReturnTime)) {
-            throw new IllegalArgumentException("Deadline must be after the new return time");
+            throw new BusinessException("Deadline must be after the new return time.");
         }
         this.returnTime = newReturnTime;
         this.deadline = newDeadline;

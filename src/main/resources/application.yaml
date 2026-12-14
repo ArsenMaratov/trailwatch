@@ -11,3 +11,10 @@ spring:
 telegram:
   bot:
     token: ${TELEGRAM_BOT_TOKEN}
+trailwatch:
+  # true while testing alone with one Telegram account:
+  # the same chat can register as a hiker again and be its own contact.
+  # Set to false for real users.
+  dev-mode: true
+  # times are typed and shown in this zone (stored in UTC)
+  time-zone: Asia/Bishkek
